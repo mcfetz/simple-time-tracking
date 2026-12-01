@@ -1,0 +1,68 @@
+# Portainer-Stack fuer simple-time-tracking im Swarm.
+#
+# Vorher war das ein von Hand angelegter Swarm-Service, den die GitHub-CI per
+# Portainer-Service-Webhook aktualisiert hat (Image aus ghcr.io). Jetzt baut die Gitea-Pipeline
+# das Image in die eigene Registry und deploy/deploy.py aktualisiert diesen Stack.
+#
+# Der Stack beschreibt den **laufenden** Stand: ein Dienst, kein DB-Container (SQLite-Datei).
+# Die Daten liegen auf dem Bind-Mount
+# /mnt/glusterfs_docker_share/volumes/simple-time-tracking_data -> /app/data und bleiben beim
+# Redeploy unangetastet — kein Named Volume, kein Datenumzug.
+#
+# Placement auf node.labels.prio==2 (docker11): dort liegt der Gluster-Mount und dort lief der
+# alte Service. Published Port 5001 unveraendert (steht in der DMZ-Whitelist und in der
+# Zoraxy-Regel fuer stt.familie-heise.de).
+#
+# Die Werte hinter ${...} liegen als Umgebungsvariablen im Portainer-Stack (beim einmaligen
+# Anlegen aus der Service-Spec uebernehmen). Achtung: TT_VAPID_* duerfen sich nicht aendern,
+# sonst sind die bestehenden Push-Subscriptions tot.
+version: "3.9"
+
+services:
+  simple-time-tracking:
+    image: git.familie-heise.de/daniel/simple-time-tracking:latest
+    environment:
+      TT_JWT_SECRET_KEY: ${TT_JWT_SECRET_KEY}
+      TT_PUBLIC_APP_URL: ${TT_PUBLIC_APP_URL}
+      TT_SMTP_FROM: ${TT_SMTP_FROM}
+      TT_SMTP_HOST: ${TT_SMTP_HOST}
+      TT_SMTP_PASSWORD: ${TT_SMTP_PASSWORD}
+      TT_SMTP_PORT: ${TT_SMTP_PORT}
+      TT_SMTP_STARTTLS: ${TT_SMTP_STARTTLS}
+      TT_SMTP_USER: ${TT_SMTP_USER}
+      TT_VAPID_PRIVATE_KEY: ${TT_VAPID_PRIVATE_KEY}
+      TT_VAPID_PUBLIC_KEY: ${TT_VAPID_PUBLIC_KEY}
+      TT_VAPID_SUBJECT: ${TT_VAPID_SUBJECT}
+    volumes:
+      - /mnt/glusterfs_docker_share/volumes/simple-time-tracking_data:/app/data
+    ports:
+      - target: 5000
+        published: 5001
+        protocol: tcp
+        mode: ingress
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    # /health ist der einzige oeffentliche Endpunkt ohne Auth (der SPA-Catch-all schliesst ihn
+    # aus). Bewusst kein HTTP-Check gegen /api/*: die antworten ohne Token mit 401 und Swarm
+    # wuerde den Dienst dauerhaft als unhealthy neu starten.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # Der Entrypoint faehrt erst `alembic upgrade head`, danach gunicorn.
+      start_period: 60s
+    deploy:
+      replicas: 1
+      resources:
+        reservations:
+          memory: 384M
+      placement:
+        constraints:
+          - node.labels.prio == 2
+      restart_policy:
+        condition: any
+        delay: 5s
