@@ -21,7 +21,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
-# Convert pyproject.toml deps to requirements format
+# Convert pyproject.toml deps to requirements format.
+# PyJWT statt python-jose: PR #90 hat den Code auf PyJWT umgestellt, diese Liste aber nicht
+# mitgezogen — der Container konnte `import jwt` nicht aufloesen und waere beim ersten Deploy
+# nach dem Merge in eine Restart-Schleife gelaufen.
 RUN pip install --no-cache-dir \
     alembic>=1.18.4 \
     bcrypt>=5.0.0 \
@@ -29,7 +32,7 @@ RUN pip install --no-cache-dir \
     fastapi>=0.128.7 \
     passlib[bcrypt]>=1.7.4 \
     pydantic-settings>=2.12.0 \
-    python-jose[cryptography]>=3.5.0 \
+    PyJWT>=2.10.1 \
     python-multipart>=0.0.22 \
     pywebpush>=2.3.0 \
     sqlalchemy>=2.0.46 \
