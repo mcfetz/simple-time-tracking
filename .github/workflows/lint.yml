@@ -1,9 +1,9 @@
 name: Lint & Type-Check
 
+# PR-Gate auf GitHub (Daniel oeffnet PRs hier). Der push-Trigger ist entfallen: seit der
+# Migration baut und deployt Gitea (.gitea/workflows/), und Gitea fuehrt .github/workflows
+# mit aus — ein push-Trigger hier erzeugte dort einen zweiten Lauf ohne Registry-Zugang.
 on:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
