@@ -1,374 +1,445 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { apiFetch } from '../lib/api'
-import type { UserSettings, WebhookToken } from '../lib/types'
-import { useI18n, type Lang } from '../lib/i18n'
-import { ensurePushPermission, getCurrentPushSubscription, isPushSupported, repairPushSubscription, subscribeToPush, unsubscribeFromPush } from '../lib/push'
-import { useAuth } from '../lib/auth'
 import { useNavigate } from 'react-router-dom'
+import { ConfirmButton } from '../components/ConfirmButton'
+import { SubPageHead } from '../components/PageHead'
+import { Segmented } from '../components/Segmented'
+import { Sheet } from '../components/Sheet'
+import { SwapText } from '../components/SwapText'
+import { Switch } from '../components/Switch'
+import { apiFetch } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { geoEnabled, geoSupported, locate, setGeoEnabled } from '../lib/geo'
+import { useI18n, type Lang } from '../lib/i18n'
+import {
+  ensurePushPermission,
+  getCurrentPushSubscription,
+  isPushSupported,
+  repairPushSubscription,
+  subscribeToPush,
+  unsubscribeFromPush,
+} from '../lib/push'
+import { errorMessage, invalidate, useResource } from '../lib/resource'
+import { clockDuration, formatDate } from '../lib/time'
+import { toast } from '../lib/toast'
+import type { UserSettings, WebhookToken } from '../lib/types'
+import './settings.css'
+
+type SheetName = 'daily' | 'home' | 'overtime' | 'workPush' | 'breakPush' | 'webhook' | 'delete' | null
+
+function parseMinuteList(raw: string): number[] {
+  const values = raw
+    .split(',')
+    .map((value) => Math.floor(Number(value.trim())))
+    .filter((value) => Number.isFinite(value) && value > 0)
+  return [...new Set(values)].sort((a, b) => a - b)
+}
+
+function withTimeout<T>(promise: Promise<T>, milliseconds = 4200): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_resolve, reject) => {
+      window.setTimeout(() => reject(new Error('errors.pushNoServiceWorker')), milliseconds)
+    }),
+  ])
+}
 
 export function SettingsPage() {
   const i18n = useI18n()
   const { t } = i18n
   const auth = useAuth()
-  const nav = useNavigate()
-  const [settings, setSettings] = useState<UserSettings | null>(null)
-  const [dailyTargetMinutes, setDailyTargetMinutes] = useState<number>(468)
-  const [homeOfficeRatio, setHomeOfficeRatio] = useState<number>(0.4)
-  const [overtimeStartDate, setOvertimeStartDate] = useState<string>('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-
-  const [pushSupported] = useState(() => isPushSupported())
+  const navigate = useNavigate()
+  const resource = useResource<UserSettings>('/settings/me')
+  const settings = resource.data
+  const [sheet, setSheet] = useState<SheetName>(null)
+  const [sheetError, setSheetError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [hours, setHours] = useState('')
+  const [minutes, setMinutes] = useState('')
+  const [percentage, setPercentage] = useState('')
+  const [date, setDate] = useState('')
+  const [minuteList, setMinuteList] = useState('')
   const [pushEnabled, setPushEnabled] = useState(false)
-  const [pushWorkMinutes, setPushWorkMinutes] = useState('')
-  const [pushBreakMinutes, setPushBreakMinutes] = useState('')
-
+  const [pushBusy, setPushBusy] = useState(false)
+  const [locationEnabled, setLocationEnabled] = useState(() => geoEnabled())
   const [webhook, setWebhook] = useState<WebhookToken | null>(null)
   const [webhookLoading, setWebhookLoading] = useState(false)
-  const [webhookCopied, setWebhookCopied] = useState('')
   const [webhookOffset, setWebhookOffset] = useState('')
 
-  function webhookBase(): string {
-    if (typeof window !== 'undefined' && window.location.origin) return window.location.origin
-    return ''
+  useEffect(() => {
+    let active = true
+    async function inspectPush() {
+      if (!isPushSupported()) return false
+      await withTimeout(repairPushSubscription(i18n.lang)).catch(() => false)
+      const subscription = await withTimeout(getCurrentPushSubscription()).catch(() => null)
+      return Boolean(subscription)
+    }
+    void inspectPush().then((enabled) => {
+      if (active) setPushEnabled(enabled)
+    })
+    return () => {
+      active = false
+    }
+  }, [i18n.lang])
+
+  function closeSheet() {
+    setSheet(null)
+    setSheetError(null)
   }
 
-  async function loadWebhook() {
+  function openEditor(name: Exclude<SheetName, 'webhook' | 'delete' | null>) {
+    if (!settings) return
+    setSheetError(null)
+    if (name === 'daily') {
+      setHours(String(Math.floor(settings.daily_target_minutes / 60)))
+      setMinutes(String(settings.daily_target_minutes % 60))
+    } else if (name === 'home') {
+      setPercentage(String(Math.round(settings.home_office_target_ratio * 100)))
+    } else if (name === 'overtime') {
+      setDate(settings.overtime_start_date ?? '')
+    } else {
+      setMinuteList((name === 'workPush' ? settings.push_work_minutes : settings.push_break_minutes)?.join(', ') ?? '')
+    }
+    setSheet(name)
+  }
+
+  async function saveSettings(change: Partial<UserSettings>) {
+    if (!settings || busy) return
+    setBusy(true)
+    setSheetError(null)
     try {
-      const data = await apiFetch<WebhookToken>('/webhooks/token')
-      setWebhook(data)
-    } catch {
-      setWebhook(null)
+      await apiFetch<UserSettings>('/settings/me', {
+        method: 'PUT',
+        body: {
+          daily_target_minutes: settings.daily_target_minutes,
+          home_office_target_ratio: settings.home_office_target_ratio,
+          overtime_start_date: settings.overtime_start_date ?? null,
+          push_work_minutes: settings.push_work_minutes ?? [],
+          push_break_minutes: settings.push_break_minutes ?? [],
+          ...change,
+        },
+      })
+      closeSheet()
+      await invalidate('/settings/me', '/dashboard/today', '/reports')
+      toast(t('common.saved'))
+    } catch (error) {
+      setSheetError(errorMessage(error, 'errors.generic'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitEditor(event: FormEvent) {
+    event.preventDefault()
+    if (sheet === 'daily') {
+      const total = Math.max(0, Math.min(24 * 60, Math.floor(Number(hours) || 0) * 60 + Math.floor(Number(minutes) || 0)))
+      await saveSettings({ daily_target_minutes: total })
+    } else if (sheet === 'home') {
+      await saveSettings({ home_office_target_ratio: Math.max(0, Math.min(100, Number(percentage) || 0)) / 100 })
+    } else if (sheet === 'overtime') {
+      await saveSettings({ overtime_start_date: date || null })
+    } else if (sheet === 'workPush') {
+      await saveSettings({ push_work_minutes: parseMinuteList(minuteList) })
+    } else if (sheet === 'breakPush') {
+      await saveSettings({ push_break_minutes: parseMinuteList(minuteList) })
+    }
+  }
+
+  async function togglePush(enabled: boolean) {
+    if (pushBusy) return
+    if (!isPushSupported()) {
+      toast(t('errors.pushNotSupported'))
+      return
+    }
+    setPushBusy(true)
+    try {
+      if (enabled) {
+        const permission = await ensurePushPermission()
+        if (permission !== 'granted') throw new Error('errors.pushPermissionDenied')
+        await subscribeToPush(i18n.lang)
+      } else {
+        await withTimeout(unsubscribeFromPush())
+      }
+      setPushEnabled(enabled)
+    } catch (error) {
+      toast(t(errorMessage(error, 'errors.generic')))
+    } finally {
+      setPushBusy(false)
+    }
+  }
+
+  async function testPush() {
+    try {
+      const subscription = await withTimeout(getCurrentPushSubscription())
+      if (!subscription) {
+        setPushEnabled(false)
+        return
+      }
+      await apiFetch('/push/test', { method: 'POST', body: { endpoint: subscription.endpoint } })
+      toast(t('settings.pushTestSent'))
+    } catch (error) {
+      toast(t(errorMessage(error, 'errors.generic')))
+    }
+  }
+
+  async function toggleLocation(enabled: boolean) {
+    if (!enabled) {
+      setGeoEnabled(false)
+      setLocationEnabled(false)
+      return
+    }
+    if (!geoSupported()) {
+      toast(t('settings.locationUnsupported'))
+      return
+    }
+    const position = await locate()
+    if (!position) {
+      setGeoEnabled(false)
+      setLocationEnabled(false)
+      toast(t('settings.locationDenied'))
+      return
+    }
+    setGeoEnabled(true)
+    setLocationEnabled(true)
+  }
+
+  async function openWebhook() {
+    setSheet('webhook')
+    setSheetError(null)
+    setWebhookLoading(true)
+    try {
+      setWebhook(await apiFetch<WebhookToken>('/webhooks/token'))
+    } catch (error) {
+      if ((error as { status?: number }).status === 404) setWebhook(null)
+      else setSheetError(errorMessage(error, 'errors.generic'))
+    } finally {
+      setWebhookLoading(false)
     }
   }
 
   async function generateWebhook() {
-    if (webhook && !confirm(t('settings.webhookConfirmRegenerate'))) return
     setWebhookLoading(true)
-    setError(null)
+    setSheetError(null)
     try {
-      const data = await apiFetch<WebhookToken>('/webhooks/token', { method: 'POST' })
-      setWebhook(data)
-    } catch (e) {
-      setError((e as { message?: string })?.message || t('errors.generic'))
+      setWebhook(await apiFetch<WebhookToken>('/webhooks/token', { method: 'POST' }))
+    } catch (error) {
+      setSheetError(errorMessage(error, 'errors.generic'))
     } finally {
       setWebhookLoading(false)
     }
   }
 
   async function deleteWebhook() {
-    if (!confirm(t('settings.webhookConfirmDelete'))) return
     setWebhookLoading(true)
-    setError(null)
+    setSheetError(null)
     try {
       await apiFetch('/webhooks/token', { method: 'DELETE' })
       setWebhook(null)
-    } catch (e) {
-      setError((e as { message?: string })?.message || t('errors.generic'))
+    } catch (error) {
+      setSheetError(errorMessage(error, 'errors.generic'))
     } finally {
       setWebhookLoading(false)
     }
   }
 
-  async function copyText(value: string) {
-    try {
-      await navigator.clipboard.writeText(value)
-    } catch {
-      const el = document.createElement('textarea')
-      el.value = value
-      document.body.appendChild(el)
-      el.select()
-      document.execCommand('copy')
-      el.remove()
-    }
-    setWebhookCopied(t('settings.webhookCopied'))
-    setTimeout(() => setWebhookCopied(''), 1400)
-  }
-
-  async function load() {
-    setError(null)
-    const data = await apiFetch<UserSettings>('/settings/me')
-    setSettings(data)
-    setDailyTargetMinutes(data.daily_target_minutes)
-    setHomeOfficeRatio(data.home_office_target_ratio)
-    setOvertimeStartDate(data.overtime_start_date ?? '')
-
-    setPushWorkMinutes((data.push_work_minutes ?? []).join(', '))
-    setPushBreakMinutes((data.push_break_minutes ?? []).join(', '))
-
-    await repairPushSubscription(i18n.lang).catch(() => false)
-    const sub = await getCurrentPushSubscription()
-    setPushEnabled(Boolean(sub))
-  }
-
-  useEffect(() => {
-    load().catch((e) => setError((e as { message?: string })?.message || t('errors.generic')))
-    loadWebhook()
-  }, [])
-
-  function parseMinuteList(raw: string): number[] {
-    const parts = raw
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean)
-
-    const nums: number[] = []
-    for (const p of parts) {
-      const n = Number(p)
-      if (!Number.isFinite(n)) continue
-      const i = Math.floor(n)
-      if (i <= 0) continue
-      nums.push(i)
-    }
-    return Array.from(new Set(nums)).sort((a, b) => a - b)
-  }
-
-  async function enablePush() {
-    setError(null)
-    if (!pushSupported) {
-      setError(t('errors.pushNotSupported'))
-      return
-    }
-
-    const perm = await ensurePushPermission()
-    if (perm !== 'granted') {
-      setError(t('errors.pushPermissionDenied'))
-      return
-    }
-
-    try {
-      await subscribeToPush(i18n.lang)
-      setPushEnabled(true)
-    } catch (e) {
-      const msg = (e as { message?: string })?.message
-      setError(t(msg || 'errors.generic'))
-    }
-  }
-
-  async function disablePush() {
-    setError(null)
-    await unsubscribeFromPush()
-    setPushEnabled(false)
-  }
-
-  async function testPush() {
-    setError(null)
-    const sub = await getCurrentPushSubscription()
-    if (!sub) {
-      setPushEnabled(false)
-      return
-    }
-
-    await apiFetch('/push/test', {
-      method: 'POST',
-      body: {
-        endpoint: sub.endpoint,
-      },
-    })
-  }
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setSaved(false)
-    setError(null)
-    setLoading(true)
-    try {
-      const data = await apiFetch<UserSettings>('/settings/me', {
-        method: 'PUT',
-        body: {
-          daily_target_minutes: dailyTargetMinutes,
-          home_office_target_ratio: homeOfficeRatio,
-          overtime_start_date: overtimeStartDate ? overtimeStartDate : null,
-          push_work_minutes: parseMinuteList(pushWorkMinutes),
-          push_break_minutes: parseMinuteList(pushBreakMinutes),
-        },
-      })
-      setSettings(data)
-      setSaved(true)
-    } catch (err) {
-      setError((err as { message?: string })?.message || t('errors.generic'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
   async function deleteAccount() {
-    if (!confirm(t('confirm.deleteAccount1'))) return
-    if (!confirm(t('confirm.deleteAccount2'))) return
-
-    setError(null)
-    setLoading(true)
+    if (busy) return
+    setBusy(true)
+    setSheetError(null)
     try {
       await apiFetch('/settings/me', { method: 'DELETE' })
-    } finally {
-      await auth.logout()
-      nav('/login')
-      setLoading(false)
+      await auth.logout().catch(() => undefined)
+      navigate('/login')
+    } catch (error) {
+      setSheetError(errorMessage(error, 'errors.generic'))
+      setBusy(false)
     }
   }
 
+  async function logout() {
+    await auth.logout().catch(() => undefined)
+    navigate('/login')
+  }
+
+  const minuteText = (values: number[] | null | undefined) => (values?.length ? `${values.join(', ')} min` : t('settings.notSet'))
+  const email = auth.state.status === 'authenticated' ? auth.state.user.email : ''
+
   return (
-    <div className="page">
-      <h1 style={{ margin: 0 }}>{t('settings.title')}</h1>
+    <div className="page settings">
+      <SubPageHead title={t('nav.settings')} />
 
-      {error ? <div className="error">{error}</div> : null}
-      {!settings ? <div className="muted">...</div> : null}
-
-      {settings ? (
+      {resource.error && !settings ? <p className="message error settingsMessage" role="alert">{t(resource.error)}</p> : null}
+      {!settings ? null : (
         <>
-          <section className="card">
-            <h2>{t('settings.language')}</h2>
-            <label>
-              {t('settings.appLanguage')}
-              <select value={i18n.lang} onChange={(e) => i18n.setLang(e.target.value as Lang)}>
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-              </select>
-            </label>
-          </section>
-
-          <section className="card">
-            <h2>{t('settings.pushNotifications')}</h2>
-            <div className="row">
-              <span className="muted">{pushEnabled ? t('settings.pushEnabled') : t('settings.pushDisabled')}</span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {pushEnabled ? (
-                  <>
-                    <button className="secondary" type="button" onClick={() => testPush()}>
-                      {t('settings.pushTest')}
-                    </button>
-                    <button className="secondary" type="button" onClick={() => disablePush()}>
-                      {t('settings.pushDisable')}
-                    </button>
-                  </>
-                ) : (
-                  <button className="secondary" type="button" onClick={() => enablePush()}>
-                    {t('settings.pushEnable')}
-                  </button>
-                )}
-              </div>
+          <section className="section">
+            <h2>{t('settings.workTime')}</h2>
+            <div className="rows">
+              <button type="button" className="row" onClick={() => openEditor('daily')}><span>{t('settings.dailyTarget')}</span><span className="num">{clockDuration(settings.daily_target_minutes)}</span></button>
+              <button type="button" className="row" onClick={() => openEditor('home')}><span>{t('settings.homeOfficeTarget')}</span><span className="num">{Math.round(settings.home_office_target_ratio * 100)} %</span></button>
+              <button type="button" className="row" onClick={() => openEditor('overtime')}><span>{t('settings.overtimeStart')}</span><span>{settings.overtime_start_date ? formatDate(settings.overtime_start_date, i18n.lang, { day: 'numeric', month: 'short', year: 'numeric' }) : t('settings.notSet')}</span></button>
             </div>
-            <label>
-              {t('settings.pushWorkMinutes')}
-              <input value={pushWorkMinutes} onChange={(e) => setPushWorkMinutes(e.target.value)} placeholder={t('settings.pushWorkMinutesHint')} />
-            </label>
-            <label>
-              {t('settings.pushBreakMinutes')}
-              <input value={pushBreakMinutes} onChange={(e) => setPushBreakMinutes(e.target.value)} placeholder={t('settings.pushBreakMinutesHint')} />
-            </label>
           </section>
 
-          <form className="card" onSubmit={onSubmit}>
-            <label>
-              {t('settings.dailyTarget')}
-              <input
-                type="number"
-                min={0}
-                max={24 * 60}
-                value={dailyTargetMinutes}
-                onChange={(e) => setDailyTargetMinutes(Number(e.target.value))}
-              />
-            </label>
-
-            <label>
-              {t('settings.homeOfficeTarget')}
-              <input
-                type="number"
-                min={0}
-                max={1}
-                step={0.01}
-                value={homeOfficeRatio}
-                onChange={(e) => setHomeOfficeRatio(Number(e.target.value))}
-              />
-            </label>
-
-            <label>
-              {t('settings.overtimeStart')} (YYYY-MM-DD)
-              <input
-                type="date"
-                value={overtimeStartDate}
-                onChange={(e) => setOvertimeStartDate(e.target.value)}
-              />
-            </label>
-
-            <button type="submit" disabled={loading}>
-              {loading ? t('common.loading') : t('common.save')}
-            </button>
-
-            {saved ? <div className="ok">{t('settings.saved')}</div> : null}
-          </form>
-
-          <section className="card">
-            <h2 style={{ marginTop: 0 }}>{t('settings.deleteAccount')}</h2>
-            <button type="button" disabled={loading} onClick={() => deleteAccount()} style={{ borderColor: 'rgba(239, 68, 68, 0.35)', color: '#991b1b' }}>
-              {t('settings.deleteAccount')}
-            </button>
+          <section className="section">
+            <h2>{t('settings.notifications')}</h2>
+            <div className="rows">
+              <div className="row"><span>{t('settings.push')}</span><Switch label={t('settings.push')} checked={pushEnabled} disabled={pushBusy} onChange={(enabled) => void togglePush(enabled)} /></div>
+              {pushEnabled ? <div className="row"><span>{t('settings.pushTestDescription')}</span><button type="button" className="textButton" onClick={() => void testPush()}>{t('settings.pushTest')}</button></div> : null}
+              <button type="button" className="row" onClick={() => openEditor('workPush')}><span>{t('settings.pushWorkMinutes')}</span><span>{minuteText(settings.push_work_minutes)}</span></button>
+              <button type="button" className="row" onClick={() => openEditor('breakPush')}><span>{t('settings.pushBreakMinutes')}</span><span>{minuteText(settings.push_break_minutes)}</span></button>
+            </div>
           </section>
 
-          <section className="card">
-            <h2 style={{ marginTop: 0 }}>{t('settings.webhooks')}</h2>
-            <div className="muted small" style={{ marginBottom: 8 }}>{t('settings.webhookDesc')}</div>
-            <label style={{ display: 'grid', gap: 4, marginBottom: 10, maxWidth: 320 }}>
-              <span className="muted small">{t('settings.webhookOffset')}</span>
-              <input
-                type="number"
-                step="1"
-                value={webhookOffset}
-                onChange={(e) => setWebhookOffset(e.target.value)}
-                placeholder="-5"
-                style={{ maxWidth: 180 }}
-              />
-            </label>
-            {webhook ? (
-              <>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                  <button type="button" className="secondary" disabled={webhookLoading} onClick={generateWebhook}>
-                    {webhookLoading ? t('common.loading') : t('settings.webhookRegenerate')}
-                  </button>
-                  <button type="button" className="secondary" disabled={webhookLoading} onClick={deleteWebhook} style={{ borderColor: 'rgba(239, 68, 68, 0.35)', color: '#991b1b' }}>
-                    {t('settings.webhookDelete')}
-                  </button>
-                  {webhookCopied ? <span className="muted small" style={{ alignSelf: 'center' }}>{webhookCopied}</span> : null}
-                </div>
-                {(() => {
-                  const base = webhookBase()
-                  const tok = webhook.token
-                  const offRaw = webhookOffset.trim()
-                  const off = offRaw ? (Number(offRaw) || 0) : null
-                  const offSuffix = off !== null && off !== 0 ? `&offset=${off}` : ''
-                  const rows: Array<[string, string]> = [
-                    [t('settings.webhookComeOffice'), `${base}/api/webhooks/${tok}/come?location=OFFICE${offSuffix}`],
-                    [t('settings.webhookComeHome'), `${base}/api/webhooks/${tok}/come?location=HOME${offSuffix}`],
-                    [t('settings.webhookGo'), `${base}/api/webhooks/${tok}/go${offSuffix ? `?offset=${off}` : ''}`],
-                  ]
-                  return (
-                    <div style={{ display: 'grid', gap: 8 }}>
-                      {rows.map(([label, url]) => (
-                        <div
-                          key={label}
-                          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid #e5e7eb', borderRadius: 8, padding: '8px 10px', gap: 8 }}
-                        >
-                          <strong className="small">{label}</strong>
-                          <button type="button" className="secondary" onClick={() => copyText(url)}>Copy</button>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                })()}
-              </>
-            ) : (
-              <>
-                <div className="muted" style={{ marginBottom: 8 }}>{t('settings.webhookNoToken')}</div>
-                <button type="button" disabled={webhookLoading} onClick={generateWebhook}>
-                  {webhookLoading ? t('common.loading') : t('settings.webhookGenerate')}
-                </button>
-              </>
-            )}
+          <section className="section">
+            <h2>{t('settings.location')}</h2>
+            <div className="row"><span>{t('settings.saveLocation')}</span><Switch label={t('settings.saveLocation')} checked={locationEnabled} onChange={(enabled) => void toggleLocation(enabled)} /></div>
           </section>
 
+          <section className="section">
+            <h2>{t('settings.language')}</h2>
+            <Segmented<Lang>
+              label={t('settings.language')}
+              value={i18n.lang}
+              options={[{ value: 'de', label: t('settings.german') }, { value: 'en', label: t('settings.english') }]}
+              onChange={i18n.setLang}
+            />
+          </section>
+
+          <section className="section">
+            <h2>{t('settings.automation')}</h2>
+            <button type="button" className="row" onClick={() => void openWebhook()}><span>{t('settings.webhooks')}</span></button>
+          </section>
+
+          <section className="section settingsAccount">
+            <h2>{t('settings.account')}</h2>
+            <div className="rows">
+              <div className="row"><span>{t('settings.email')}</span><span className="ellipsis">{email}</span></div>
+              <button type="button" className="row" onClick={() => void logout()}><span>{t('settings.logout')}</span></button>
+              <button type="button" className="row dangerRow" onClick={() => setSheet('delete')}><span>{t('settings.deleteAccount')}</span></button>
+            </div>
+          </section>
         </>
-      ) : null}
+      )}
+
+      <Sheet open={sheet !== null && !['webhook', 'delete'].includes(sheet)} title={editorTitle(sheet, t)} onClose={closeSheet}>
+        <form className="form" onSubmit={(event) => void submitEditor(event)}>
+          {sheet === 'daily' ? (
+            <div className="pair">
+              <label className="field">{t('settings.hours')}<input className="input num" type="number" min="0" max="24" inputMode="numeric" value={hours} onChange={(event) => setHours(event.target.value)} /></label>
+              <label className="field">{t('settings.minutes')}<input className="input num" type="number" min="0" max="59" inputMode="numeric" value={minutes} onChange={(event) => setMinutes(event.target.value)} /></label>
+            </div>
+          ) : sheet === 'home' ? (
+            <label className="field">{t('settings.percent')}<input className="input num" type="number" min="0" max="100" inputMode="numeric" value={percentage} onChange={(event) => setPercentage(event.target.value)} /></label>
+          ) : sheet === 'overtime' ? (
+            <label className="field">{t('settings.overtimeStart')}<input className="input" type="date" required value={date} onChange={(event) => setDate(event.target.value)} /></label>
+          ) : (
+            <label className="field">{t('settings.minuteList')}<input className="input num" placeholder={t('settings.minuteListHint')} value={minuteList} onChange={(event) => setMinuteList(event.target.value)} /></label>
+          )}
+          {sheetError ? <p className="message error" role="alert">{t(sheetError)}</p> : null}
+          <button type="submit" className="button main block" disabled={busy}>{busy ? t('common.loading') : t('common.save')}</button>
+        </form>
+      </Sheet>
+
+      <Sheet open={sheet === 'webhook'} title={t('settings.webhooks')} onClose={closeSheet}>
+        <WebhookContent
+          webhook={webhook}
+          loading={webhookLoading}
+          error={sheetError}
+          offset={webhookOffset}
+          onOffset={setWebhookOffset}
+          onGenerate={() => void generateWebhook()}
+          onDelete={() => void deleteWebhook()}
+        />
+      </Sheet>
+
+      <Sheet open={sheet === 'delete'} title={t('settings.deleteAccount')} onClose={closeSheet}>
+        <div className="deleteAccountSheet">
+          <p>{t('settings.deleteAccountExplanation')}</p>
+          {sheetError ? <p className="message error" role="alert">{t(sheetError)}</p> : null}
+          <ConfirmButton label={t('settings.deleteAccount')} disabled={busy} onConfirm={() => void deleteAccount()} />
+        </div>
+      </Sheet>
+    </div>
+  )
+}
+
+function editorTitle(sheet: SheetName, t: (key: string) => string): string {
+  if (sheet === 'daily') return t('settings.dailyTarget')
+  if (sheet === 'home') return t('settings.homeOfficeTarget')
+  if (sheet === 'overtime') return t('settings.overtimeStart')
+  if (sheet === 'workPush') return t('settings.pushWorkMinutes')
+  if (sheet === 'breakPush') return t('settings.pushBreakMinutes')
+  return ''
+}
+
+function WebhookContent({
+  webhook,
+  loading,
+  error,
+  offset,
+  onOffset,
+  onGenerate,
+  onDelete,
+}: {
+  webhook: WebhookToken | null
+  loading: boolean
+  error: string | null
+  offset: string
+  onOffset: (value: string) => void
+  onGenerate: () => void
+  onDelete: () => void
+}) {
+  const { t } = useI18n()
+  const [copied, setCopied] = useState<string | null>(null)
+
+  async function copy(label: string, url: string) {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(label)
+    } catch {
+      setCopied(null)
+      window.getSelection()?.selectAllChildren(document.getElementById(`webhook-${label}`) ?? document.body)
+    }
+  }
+
+  const numericOffset = offset.trim() ? Number(offset) || 0 : null
+  const comeSuffix = numericOffset !== null && numericOffset !== 0 ? `&offset=${numericOffset}` : ''
+  const goSuffix = numericOffset !== null && numericOffset !== 0 ? `?offset=${numericOffset}` : ''
+  const base = window.location.origin
+  const urls = webhook ? [
+    [t('settings.webhookComeOffice'), `${base}/api/webhooks/${webhook.token}/come?location=OFFICE${comeSuffix}`],
+    [t('settings.webhookComeHome'), `${base}/api/webhooks/${webhook.token}/come?location=HOME${comeSuffix}`],
+    [t('settings.webhookGo'), `${base}/api/webhooks/${webhook.token}/go${goSuffix}`],
+  ] : []
+
+  return (
+    <div className="webhookSheet">
+      <p className="muted">{t('settings.webhookDescription')}</p>
+      {error ? <p className="message error" role="alert">{t(error)}</p> : null}
+      {loading ? <p className="muted">{t('common.loading')}</p> : webhook ? (
+        <>
+          <label className="field">{t('settings.webhookOffset')}<input className="input num" type="number" placeholder={t('settings.webhookOffsetHint')} value={offset} onChange={(event) => onOffset(event.target.value)} /></label>
+          <div className="rows webhookUrls">
+            {urls.map(([label, url]) => (
+              <div className="row" key={label}>
+                <div>
+                  <p>{label}</p>
+                  <p id={`webhook-${label}`} className="webhookUrl">{url}</p>
+                </div>
+                <button type="button" className="textButton" onClick={() => void copy(label, url)}>
+                  <SwapText id={copied === label ? 'copied' : 'copy'}>{t(copied === label ? 'settings.webhookCopied' : 'settings.copy')}</SwapText>
+                </button>
+              </div>
+            ))}
+          </div>
+          <ConfirmButton label={t('settings.webhookRegenerate')} confirmLabel={t('settings.webhookRegenerateConfirm')} onConfirm={onGenerate} />
+          <ConfirmButton label={t('settings.webhookDelete')} onConfirm={onDelete} />
+        </>
+      ) : (
+        <>
+          <p>{t('settings.webhookNone')}</p>
+          <button type="button" className="button main block" onClick={onGenerate}>{t('settings.webhookCreate')}</button>
+        </>
+      )}
     </div>
   )
 }

@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AuthLayout } from '../components/auth/AuthLayout'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { IconHistory } from '../components/icons'
+import { errorMessage } from '../lib/resource'
+import './auth.css'
 
 export function RegisterPage() {
   const auth = useAuth()
@@ -22,62 +24,29 @@ export function RegisterPage() {
       await auth.register(email, password)
       nav('/')
     } catch (err) {
-      const msg = (err as { message?: string })?.message
-      setError(msg || 'Registrierung fehlgeschlagen')
+      setError(errorMessage(err, 'errors.generic'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="page" style={{ paddingTop: 24 }}>
-      <div className="card" style={{ maxWidth: 440, width: '100%', justifySelf: 'center' }}>
-        <div style={{ display: 'grid', gap: 6 }}>
-          <div style={{ display: 'grid', gap: 2, justifyItems: 'center', textAlign: 'center' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 10,
-                fontSize: 30,
-                fontWeight: 800,
-                letterSpacing: 0.3,
-              }}
-            >
-              <span aria-hidden="true" style={{ width: 28, height: 28, display: 'grid', placeItems: 'center' }}>
-                <IconHistory className="authLogoIcon" />
-              </span>
-              <span>STT</span>
-            </div>
-            <div className="muted" style={{ fontSize: 14 }}>
-              {t('app.name.long')}
-            </div>
-          </div>
-          <p className="muted" style={{ margin: 0 }}>
-            {t('auth.register.title')}
-          </p>
-        </div>
-
-        <form onSubmit={onSubmit} style={{ display: 'grid', gap: 12, marginTop: 8 }}>
-          <label>
-            {t('auth.register.email')}
-            <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required />
-          </label>
-          <label>
-            {t('auth.register.password')}
-            <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required minLength={8} />
-          </label>
-          {error ? <div className="error">{error}</div> : null}
-          <button type="submit" disabled={loading}>
-            {loading ? '...' : t('auth.register.submit')}
-          </button>
-        </form>
-
-        <p className="muted" style={{ margin: 0 }}>
-          {t('auth.register.hasAccount')} <Link to="/login">{t('auth.register.toLogin')}</Link>
-        </p>
-      </div>
-    </div>
+    <AuthLayout title={t('auth.register.title')}>
+      <form className="form" onSubmit={onSubmit}>
+        <label className="field">
+          {t('auth.email')}
+          <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" autoComplete="email" required />
+        </label>
+        <label className="field">
+          {t('auth.register.password')}
+          <input className="input" value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" required minLength={8} />
+        </label>
+        {error ? <p className="message error" role="alert">{t(error)}</p> : null}
+        <button type="submit" className="button main block" disabled={loading}>
+          {loading ? t('common.loading') : t('auth.register.submit')}
+        </button>
+      </form>
+      <p className="authLinks">{t('auth.register.hasAccount')} <Link to="/login">{t('auth.register.toLogin')}</Link></p>
+    </AuthLayout>
   )
 }

@@ -1,0 +1,269 @@
+.calendarPage {
+  padding-bottom: 36px;
+}
+
+.calendarNav {
+  min-height: 56px;
+  padding: 0 calc(var(--pad) - 11px);
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  justify-items: center;
+}
+
+.calendarNav strong {
+  font-size: 15px;
+}
+
+.calendarLoadError {
+  padding: 4px var(--pad);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calendarGridFrame {
+  position: relative;
+  min-height: 358px;
+  padding: 0 14px;
+  overflow: hidden;
+}
+
+.calendarWeekdays,
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendarWeekdays {
+  height: 30px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendarGrid {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  grid-template-rows: repeat(6, 54px);
+  touch-action: pan-y;
+}
+
+.calendarDay,
+.calendarEmpty {
+  position: relative;
+  min-width: 0;
+  min-height: 54px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding-top: 3px;
+}
+
+.calendarDay.weekend .calendarNumber {
+  color: var(--muted);
+}
+
+.calendarNumber {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendarNumber.today {
+  background: var(--ink);
+  color: var(--bg) !important;
+  font-weight: 650;
+}
+
+.calendarBar {
+  width: 68%;
+  height: 3px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.calendarBar > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--work);
+  transform-origin: left;
+}
+
+.calendarBar.absence > span {
+  background: var(--away);
+}
+
+.calendarNoteDot {
+  position: absolute;
+  top: 39px;
+  right: 10%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.calendarTotals {
+  padding: 0 var(--pad);
+}
+
+.absenceSection {
+  padding-top: 30px;
+}
+
+.calendarEmptyText {
+  padding: 12px 0;
+}
+
+.olderButton {
+  margin-top: 4px;
+}
+
+.addAbsence {
+  margin-top: 16px;
+}
+
+.dayOverview {
+  display: grid;
+  gap: 18px;
+}
+
+.dayWorked {
+  display: grid;
+  gap: 2px;
+  padding: 2px 0 4px;
+}
+
+.dayWorked strong {
+  font-size: 38px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.dayWarnings {
+  display: grid;
+  gap: 5px;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.dayRows {
+  min-width: 0;
+}
+
+.eventMain {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dayRows .row > :last-child {
+  display: grid;
+  justify-items: end;
+}
+
+.dayRows small {
+  color: var(--muted);
+}
+
+.dayActions {
+  display: grid;
+  gap: 10px;
+}
+
+.reasonField {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reasonField legend {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.choiceChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choiceChips button {
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.choiceChips button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.inlineReason {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.manageReasons {
+  width: fit-content;
+}
+
+.reasonRow {
+  gap: 10px;
+}
+
+.reasonRow .input {
+  flex: 1;
+}
+
+.reasonRow .button {
+  width: 132px;
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+
+@media (max-width: 360px) {
+  .calendarGridFrame {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .calendarGrid {
+    right: 8px;
+    left: 8px;
+  }
+
+  .calendarNoteDot {
+    right: 4%;
+  }
+
+  .reasonRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .reasonRow .button {
+    width: 100%;
+  }
+}

@@ -5,7 +5,7 @@ export function RequireAuth(props: { children: React.ReactNode }) {
   const auth = useAuth()
 
   if (auth.state.status === 'loading') {
-    return <div className="page">...</div>
+    return <div className="splash" />
   }
 
   if (auth.state.status !== 'authenticated') {

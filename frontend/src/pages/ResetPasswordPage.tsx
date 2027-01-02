@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { AuthLayout } from '../components/auth/AuthLayout'
 import { apiFetch } from '../lib/api'
 import { useI18n } from '../lib/i18n'
+import { errorMessage } from '../lib/resource'
+import './auth.css'
 
 export function ResetPasswordPage() {
   const { t } = useI18n()
@@ -33,35 +36,26 @@ export function ResetPasswordPage() {
       sessionStorage.setItem('tt_flash', t('auth.reset.confirm.done'))
       nav('/login')
     } catch (err) {
-      setError((err as { message?: string })?.message || t('errors.generic'))
+      setError(errorMessage(err, 'errors.generic'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="page" style={{ paddingTop: 24 }}>
-      <div className="card" style={{ maxWidth: 440, width: '100%', justifySelf: 'center' }}>
-        <h1 style={{ margin: 0 }}>{t('auth.reset.confirm.title')}</h1>
-
-        <form onSubmit={onSubmit} style={{ display: 'grid', gap: 12, marginTop: 12 }}>
-          <label>
-            {t('auth.reset.confirm.password')}
-            <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required />
-          </label>
-
-          {error ? <div className="error">{error}</div> : null}
-          {done ? <div className="ok">{t('auth.reset.confirm.done')}</div> : null}
-
-          <button type="submit" disabled={loading}>
-            {loading ? '...' : t('auth.reset.confirm.submit')}
-          </button>
-        </form>
-
-        <p className="muted" style={{ margin: 0 }}>
-          <Link to="/login">{t('auth.register.toLogin')}</Link>
-        </p>
-      </div>
-    </div>
+    <AuthLayout title={t('auth.reset.confirm.title')}>
+      <form className="form" onSubmit={onSubmit}>
+        <label className="field">
+          {t('auth.reset.confirm.password')}
+          <input className="input" value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" required minLength={8} />
+        </label>
+        {error ? <p className="message error" role="alert">{t(error)}</p> : null}
+        {done ? <p className="message" role="status">{t('auth.reset.confirm.done')}</p> : null}
+        <button type="submit" className="button main block" disabled={loading}>
+          {loading ? t('common.loading') : t('auth.reset.confirm.submit')}
+        </button>
+      </form>
+      <p className="authLinks"><Link to="/login">{t('auth.register.toLogin')}</Link></p>
+    </AuthLayout>
   )
 }

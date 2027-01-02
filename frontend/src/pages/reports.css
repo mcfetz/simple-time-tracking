@@ -1,0 +1,287 @@
+.reports {
+  padding-bottom: 40px;
+}
+
+.reportBalance {
+  padding: 34px var(--pad) 30px;
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+}
+
+.reportBalance strong {
+  color: var(--ink);
+  font-size: 44px;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.reportPeriod {
+  padding: 0 var(--pad);
+}
+
+.periodNav {
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  text-align: center;
+}
+
+.periodNav strong {
+  font-size: 15px;
+}
+
+.periodContent {
+  min-height: 280px;
+}
+
+.weekChart {
+  height: 190px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.weekChart button {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 1fr 28px;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+.weekChart button.selected {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.weekBarArea {
+  position: relative;
+  width: 13px;
+  height: 142px;
+  align-self: end;
+}
+
+.weekTarget {
+  position: absolute;
+  z-index: 1;
+  left: -4px;
+  width: 21px;
+  height: 1px;
+  background: var(--ink);
+}
+
+.weekBar {
+  position: absolute;
+  bottom: 0;
+  left: 1px;
+  width: 11px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--work);
+}
+
+.weekBar.away {
+  background: var(--away);
+}
+
+.dayDetails {
+  padding: 18px 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.dayDetails strong {
+  width: 100%;
+  color: var(--ink);
+}
+
+.reportWarnings {
+  padding-bottom: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.reportRows {
+  margin-top: 8px;
+}
+
+.monthRows {
+  padding-top: 8px;
+}
+
+.homeOfficeRow {
+  align-items: flex-start;
+}
+
+.homeOfficeRow > span:last-child {
+  width: min(190px, 58%);
+  display: grid;
+  gap: 3px;
+}
+
+.homeOfficeRow small {
+  font-size: 12px;
+}
+
+.ratioBar {
+  position: relative;
+  height: 5px;
+  margin-top: 5px;
+  border-radius: 3px;
+  background: var(--soft);
+}
+
+.ratioBar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--work);
+}
+
+.ratioBar i {
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 11px;
+  background: var(--ink);
+}
+
+.reportHistory {
+  margin-top: 12px;
+}
+
+.reportHistory > h2 {
+  margin-bottom: 16px;
+}
+
+.reportLoading {
+  height: 190px;
+}
+
+.reportError {
+  min-height: 120px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.balanceChart {
+  display: grid;
+  gap: 12px;
+}
+
+.balanceSelection {
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.balanceSelection strong {
+  grid-column: 1 / -1;
+  color: var(--ink);
+}
+
+.balancePlot {
+  position: relative;
+  height: 210px;
+}
+
+.balanceArea {
+  position: absolute;
+  inset: 0 0 26px;
+}
+
+.balanceZero {
+  position: absolute;
+  top: calc((100% - 26px) / 2);
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.balanceColumns {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.balanceColumns button {
+  position: relative;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.balanceColumns button.selected {
+  background: var(--soft);
+  border-radius: 8px;
+}
+
+.balanceBar {
+  position: absolute;
+  left: 28%;
+  width: 44%;
+  min-height: 1px;
+}
+
+.balanceBar.positive {
+  bottom: 50%;
+  background: var(--work);
+  border-radius: 4px 4px 0 0;
+}
+
+.balanceBar.negative {
+  top: 50%;
+  background: var(--danger);
+  border-radius: 0 0 4px 4px;
+}
+
+.balanceMonth {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.balanceLine {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 34px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.balanceLine polyline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+@media (max-width: 350px) {
+  .reportBalance strong {
+    font-size: 39px;
+  }
+
+  .weekChart {
+    gap: 2px;
+  }
+}

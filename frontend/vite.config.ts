@@ -45,7 +45,7 @@ export default defineConfig({
           name: 'Simple Time Tracking',
           short_name: 'STT',
           description: 'Simple Time Tracking (PWA)',
-          theme_color: '#111827',
+          theme_color: '#ffffff',
           background_color: '#ffffff',
           display: 'standalone',
         start_url: '/',
