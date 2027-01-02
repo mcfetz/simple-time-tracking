@@ -1,112 +1,95 @@
 import type { ReactNode } from 'react'
 
-export type IconProps = {
-  title?: string
-  className?: string
-}
-
-function SvgIcon({ title, className, children }: IconProps & { children: ReactNode }) {
+function Icon({ children }: { children: ReactNode }) {
   return (
     <svg
-      className={className}
+      className="icon"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
+      strokeWidth={1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
-      role={title ? 'img' : 'presentation'}
-      aria-hidden={title ? undefined : true}
+      aria-hidden="true"
       focusable="false"
     >
-      {title ? <title>{title}</title> : null}
       {children}
     </svg>
   )
 }
 
-export function IconToday(props: IconProps) {
+export function IconToday() {
   return (
-    <SvgIcon {...props}>
-      <path d="M3 10.5 12 3l9 7.5" />
-      <path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10" />
-      <path d="M10 21v-6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v6" />
-    </SvgIcon>
+    <Icon>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Icon>
   )
 }
 
-export function IconHistory(props: IconProps) {
+export function IconCalendar() {
   return (
-    <SvgIcon {...props}>
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 8v4l3 2" />
-    </SvgIcon>
+    <Icon>
+      <rect x="4" y="5" width="16" height="15" rx="3.5" />
+      <path d="M4 10h16M8.5 3v3.5M15.5 3v3.5" />
+    </Icon>
   )
 }
 
-export function IconReports(props: IconProps) {
+export function IconReports() {
   return (
-    <SvgIcon {...props}>
-      <path d="M4 19.5h16" />
-      <path d="M7 16v-5" />
-      <path d="M12 16v-8" />
-      <path d="M17 16v-3" />
-    </SvgIcon>
+    <Icon>
+      <path d="M6 19v-6M12 19V5M18 19v-9" />
+    </Icon>
   )
 }
 
-export function IconAbsences(props: IconProps) {
+export function IconSettings() {
   return (
-    <SvgIcon {...props}>
-      <path d="M7 3v3" />
-      <path d="M17 3v3" />
-      <path d="M4 10h16" />
-      <rect x="4" y="6" width="16" height="16" rx="2" />
-      <path d="M8 16h8" />
-    </SvgIcon>
+    <Icon>
+      <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+      <circle cx="16" cy="7" r="3" />
+      <circle cx="8" cy="17" r="3" />
+    </Icon>
   )
 }
 
-export function IconSettings(props: IconProps) {
+export function IconOffice() {
   return (
-    <SvgIcon {...props}>
-      <path d="M4 6h11" />
-      <path d="M4 12h16" />
-      <path d="M4 18h13" />
-      <circle cx="18" cy="6" r="2" />
-      <circle cx="9" cy="18" r="2" />
-      <circle cx="14" cy="12" r="2" />
-    </SvgIcon>
+    <Icon>
+      <path d="M5 20V6l8-3v17M13 9l6 2v9M3 20h18M9 9v.01M9 13v.01" />
+    </Icon>
   )
 }
 
-export function IconPencil(props: IconProps) {
+export function IconHome() {
   return (
-    <SvgIcon {...props}>
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
-      <path d="m15 5 3 3" />
-    </SvgIcon>
+    <Icon>
+      <path d="M4 11l8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM10 20v-6h4v6" />
+    </Icon>
   )
 }
 
-export function IconTrash(props: IconProps) {
+export function IconBack() {
   return (
-    <SvgIcon {...props}>
-      <path d="M3 6h18" />
-      <path d="M8 6V4h8v2" />
-      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-      <path d="M10 11v6" />
-      <path d="M14 11v6" />
-    </SvgIcon>
+    <Icon>
+      <path d="M14.5 5.5L8 12l6.5 6.5" />
+    </Icon>
   )
 }
 
-export function IconPlus(props: IconProps) {
+export function IconForward() {
   return (
-    <SvgIcon {...props}>
-      <path d="M12 5v14" />
-      <path d="M5 12h14" />
-    </SvgIcon>
+    <Icon>
+      <path d="M9.5 5.5L16 12l-6.5 6.5" />
+    </Icon>
+  )
+}
+
+export function IconPlus() {
+  return (
+    <Icon>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
   )
 }

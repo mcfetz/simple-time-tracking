@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { AuthLayout } from '../components/auth/AuthLayout'
 import { apiFetch } from '../lib/api'
 import { useI18n } from '../lib/i18n'
+import { errorMessage } from '../lib/resource'
+import './auth.css'
 
 export function ForgotPasswordPage() {
   const { t } = useI18n()
@@ -23,38 +26,27 @@ export function ForgotPasswordPage() {
       })
       setDone(true)
     } catch (err) {
-      setError((err as { message?: string })?.message || t('errors.generic'))
+      setError(errorMessage(err, 'errors.generic'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="page" style={{ paddingTop: 24 }}>
-      <div className="card" style={{ maxWidth: 440, width: '100%', justifySelf: 'center' }}>
-        <h1 style={{ margin: 0 }}>{t('auth.reset.request.title')}</h1>
-        <p className="muted" style={{ marginTop: 6 }}>
-          {t('auth.reset.request.hint')}
-        </p>
-
-        <form onSubmit={onSubmit} style={{ display: 'grid', gap: 12, marginTop: 12 }}>
-          <label>
-            {t('auth.login.email')}
-            <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required />
-          </label>
-
-          {error ? <div className="error">{error}</div> : null}
-          {done ? <div className="ok">{t('auth.reset.request.done')}</div> : null}
-
-          <button type="submit" disabled={loading}>
-            {loading ? '...' : t('auth.reset.request.submit')}
-          </button>
-        </form>
-
-        <p className="muted" style={{ margin: 0 }}>
-          <Link to="/login">{t('auth.register.toLogin')}</Link>
-        </p>
-      </div>
-    </div>
+    <AuthLayout title={t('auth.reset.request.title')}>
+      <p className="authHint">{t('auth.reset.request.hint')}</p>
+      <form className="form" onSubmit={onSubmit}>
+        <label className="field">
+          {t('auth.email')}
+          <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" autoComplete="email" required />
+        </label>
+        {error ? <p className="message error" role="alert">{t(error)}</p> : null}
+        {done ? <p className="message" role="status">{t('auth.reset.request.done')}</p> : null}
+        <button type="submit" className="button main block" disabled={loading}>
+          {loading ? t('common.loading') : t('auth.reset.request.submit')}
+        </button>
+      </form>
+      <p className="authLinks"><Link to="/login">{t('auth.register.toLogin')}</Link></p>
+    </AuthLayout>
   )
 }

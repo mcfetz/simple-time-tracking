@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { apiFetch, getAccessToken, resetAuthExpiredSignal, setAccessToken } from './api'
 import type { Lang } from './i18n'
+import { clearResources } from './resource'
 import type { AuthResponse } from './types'
 
 const USER_CACHE_KEY = 'tt_user_cache_v1'
@@ -63,6 +64,7 @@ export function AuthProvider(props: { children: ReactNode }) {
       lang === 'de' ? 'Session abgelaufen. Bitte erneut anmelden.' : 'Session expired. Please sign in again.',
     )
     removeStoredItem(USER_CACHE_KEY)
+    clearResources()
     setAccessToken(null)
     setState({ status: 'anonymous' })
   }
@@ -129,6 +131,7 @@ export function AuthProvider(props: { children: ReactNode }) {
       await apiFetch<void>('/auth/logout', { method: 'POST', retryOn401: false })
     } finally {
       removeStoredItem(USER_CACHE_KEY)
+      clearResources()
       setAccessToken(null)
       setState({ status: 'anonymous' })
     }

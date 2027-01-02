@@ -1,0 +1,74 @@
+.authPage {
+  min-height: 100%;
+  padding: max(var(--top), 24px) var(--pad) max(var(--bottom), 24px);
+  justify-content: center;
+}
+
+.authLayout {
+  width: 100%;
+  max-width: 400px;
+  margin: auto;
+  display: grid;
+  gap: 24px;
+}
+
+.authBrand {
+  text-align: center;
+}
+
+.authBrand h1 {
+  font-size: 46px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.authBrand p,
+.authHint,
+.authLinks {
+  color: var(--muted);
+}
+
+.authBrand p {
+  margin-top: 6px;
+}
+
+.authLayout > h2 {
+  font-size: 22px;
+  text-align: center;
+}
+
+.authLinks {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  font-size: 15px;
+}
+
+.authLinks a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.authFlash {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--soft);
+  text-align: center;
+}
+
+@media (max-height: 590px) {
+  .authPage {
+    justify-content: flex-start;
+  }
+
+  .authBrand h1 {
+    font-size: 38px;
+  }
+
+  .authLayout {
+    gap: 18px;
+  }
+}

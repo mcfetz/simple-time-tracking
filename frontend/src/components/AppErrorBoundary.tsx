@@ -26,11 +26,11 @@ export class AppErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="page" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
-          <div className="card" style={{ maxWidth: 480 }}>
+        <div className="splash">
+          <div className="form section">
             <strong>App could not be opened</strong>
             <div className="muted">A startup problem was detected. Reload the app to fetch a fresh version.</div>
-            <button type="button" onClick={this.handleReload}>
+            <button type="button" className="button main" onClick={this.handleReload}>
               Reload app
             </button>
           </div>
